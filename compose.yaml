@@ -1,4 +1,4 @@
-# Only PostgreSQL. The application itself is not in Docker (that is Lab 6).
+# Only PostgreSQL. The application image is built from the Dockerfile (Lab 6) and runs against this database on the host.
 services:
   postgres:
     image: postgres:16

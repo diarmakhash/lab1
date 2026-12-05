@@ -1,4 +1,4 @@
-# Purchase Request System - Lab 5 (Spring Security + JWT + auth page)
+# Purchase Request System - Lab 6 (budget check, correlation id, Docker, CI, freeze)
 
 ## Product
 We build a purchase request tracking system. People track a purchase request as it moves through statuses on its way to ordering or cancellation.
@@ -10,9 +10,9 @@ We build a purchase request tracking system. People track a purchase request as 
 
 ```
   security                     client                      handler                         config
-  SecurityConfig (chain,       LoggingRequestNotifier      RequestController (/api/v1)     Application, AppConfig
-   JWT beans, dev users)       DownstreamProperties        AuthController, MeController    RequestService
-  TokenService (issues JWT)    (app.downstream from yaml)  CreateRequestBody, LoginRequest  (@Service, @Transactional,
+  SecurityConfig (chain,       HttpBudgetCheck (RestClient) RequestController (/api/v1)    Application, AppConfig
+   JWT beans, dev users)       DownstreamClient (@Bean)    AuthController, MeController    RequestService
+  TokenService (issues JWT)    DownstreamProperties        CorrelationFilter (first)       (@Service, @Transactional,
   JwtProperties (app.jwt)                                  RequestResponse, TokenResponse    @PreAuthorize on approve)
        \                             \                     ErrorResponse, ApiExceptionHandler      |
         \                             \                    SecurityErrorHandlers (401/403)   persistence
@@ -21,7 +21,8 @@ We build a purchase request tracking system. People track a purchase request as 
                                              domain
               RequestId  BusinessKey  RequestStatus  RequestPolicy  PurchaseRequest
               Rule + TransitionRule + OnlyApprovedCanCancelRule
-              RequestNotifier (outbound port)  DuplicateRequest  RequestNotFound  TransitionForbidden
+              BudgetCheck (outbound port)  DownstreamUnavailable  DownstreamRejected
+              DuplicateRequest  RequestNotFound  TransitionForbidden
               (no Spring, no ResponseEntity, no jakarta.validation, no jakarta.persistence)
 ```
 
@@ -68,12 +69,13 @@ The filter chain in `SecurityConfig` is this table, top to bottom. The first mat
 | --- | --- | --- | --- |
 | `POST /api/v1/auth/login` | anyone | anyone | allowed |
 | `GET /actuator/health`, `GET /actuator/info` | anyone | anyone | allowed |
+| Other `/actuator/**` (Lab 6) | 404 | 404 | 404 (not exposed) |
 | Auth page: `/`, `/index.html`, `/app.css`, `/app.js` | anyone | anyone | allowed |
 | springdoc: `/swagger-ui.html`, `/swagger-ui/**`, `/v3/api-docs/**` | anyone | anyone | allowed |
 | Approve: `POST /api/v1/purchase-requests/{id}/approve` | **403** | yes (200) | 401 |
 | `GET /api/me` | yes | yes | 401 |
 | Create and read: `POST /api/v1/purchase-requests`, `GET /api/v1/purchase-requests/{id}` | yes | yes | 401 |
-| Anything else (also `/actuator/env`, `heapdump`, `beans`) | 403 | 403 | 401 |
+| Anything else | 403 | 403 | 401 |
 
 `RequestService.approve` also carries `@PreAuthorize("hasRole('APPROVER')")`: the same role as the URL rule. A REQUESTER never reaches the service, and the row stays `DRAFT`. The actor in the log is `Authentication.getName()` (the token's `sub`), never a JSON field.
 
@@ -99,7 +101,11 @@ curl -i -X POST http://localhost:8080/api/v1/purchase-requests/<uuid>/approve \
 | Blank username or password | 400 | `VALIDATION` | `username must not be blank` |
 | No token, bad format, bad signature, expired, wrong issuer | 401 | `UNAUTHENTICATED` | `valid token required` |
 | Role not allowed | 403 | `FORBIDDEN` | `not allowed for your role` |
-| Approve a request that is not `DRAFT` | 409 | `TRANSITION_FORBIDDEN` | `purchase request cannot move from APPROVED to APPROVED` |
+| Approve a request that is `REJECTED`, `ORDERED` or `CANCELLED` | 409 | `TRANSITION_FORBIDDEN` | `purchase request cannot move from REJECTED to APPROVED` |
+| Budget service timed out / 429 / 5xx (Lab 6) | 503 | `DOWNSTREAM` | `downstream unavailable` |
+| Budget service answered another 4xx (Lab 6) | 422 | `DOWNSTREAM_REJECTED` | `downstream rejected the request` |
+
+Since Lab 6 a second approve of an `APPROVED` row is **200** with the row as it is: the budget service is not called again.
 
 401 and 403 come from the filters, so `SecurityErrorHandlers` writes the same `code`, `message`, `correlationId` body as the advice. CSRF is off, sessions are `STATELESS`, and there is no form login or HTTP Basic: the only credential is `Authorization: Bearer`.
 
@@ -138,7 +144,7 @@ A secret shorter than 32 characters fails at startup (`JwtProperties`). `src/mai
 | --- | --- | --- |
 | `POST /api/v1/purchase-requests` | **201** + `Location: /api/v1/purchase-requests/{id}` | 400 `VALIDATION`, 409 `DUPLICATE`, 415 `UNSUPPORTED` |
 | `GET /api/v1/purchase-requests/{id}` | **200** | 400 `VALIDATION` (`id must be a UUID`), 404 `NOT_FOUND` |
-| `POST /api/v1/purchase-requests/{id}/approve` (Lab 5) | **200** `APPROVED` | 401, 403, 404, 409 `TRANSITION_FORBIDDEN` |
+| `POST /api/v1/purchase-requests/{id}/approve` (Lab 5, budget check in Lab 6) | **200** `APPROVED` | 401, 403, 404, 409 `TRANSITION_FORBIDDEN`, 422 `DOWNSTREAM_REJECTED`, 503 `DOWNSTREAM` |
 
 Since Lab 5 every call here needs `Authorization: Bearer <token>`; without it the answer is 401.
 
@@ -150,7 +156,7 @@ curl -i -X POST http://localhost:8080/api/v1/purchase-requests \
   -d '{"businessKey":"PR-19","title":"Laptops for the lab"}'
 ```
 
-Every failure body is only `code`, `message`, `correlationId`. If the caller sends `X-Correlation-Id`, the body repeats it; otherwise a new one is minted. No stack trace, no exception class, no entity on the wire.
+Every failure body is only `code`, `message`, `correlationId`. The id is chosen once by `CorrelationFilter` (see Lab 6 below). No stack trace, no exception class, no entity on the wire.
 
 A second POST of the same business key is **409** and the row count for that key stays **1** (the Lab 3 duplicate, now visible to the caller).
 
@@ -162,15 +168,96 @@ OpenAPI: `/swagger-ui.html` (UI) and `/v3/api-docs` (spec).
 | --- | --- |
 | `application.yaml` | shared: `ddl-auto: validate`, Flyway, error-leak settings, actuator exposure. No password. `spring.profiles.default: dev` |
 | `application-dev.yaml` | laptop: PostgreSQL `localhost:5432/css`, `css`/`css`; `app.downstream.base-url: http://localhost:9090`, `timeout: 2s` |
-| `application-prod.yaml` | env vars only: `CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_DOWNSTREAM_URL` |
+| `application-prod.yaml` | env vars only: `CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_JWT_SECRET`, `APP_DOWNSTREAM_BASEURL`; `timeout: 2s` |
 
-`app.downstream` is bound by `@ConfigurationProperties` (`DownstreamProperties`) and injected into the outbound adapter. No network call yet (Lab 6). Java has no URL literals.
+`app.downstream` is bound by `@ConfigurationProperties` (`DownstreamProperties`) and builds the `RestClient` (Lab 6). Java has no URL literals. `server.port` is `${PORT:8080}`: a fallback is fine for a port, never for a password.
 
 Production: `SPRING_PROFILES_ACTIVE=prod` plus the env vars.
 
 ## Actuator
 
-Only `health` and `info` are exposed. `GET /actuator/health` is 200 `UP` without details. `env`, `beans`, `heapdump` and `shutdown` are not exposed (404 in Lab 4). Since Lab 5 the chain denies them first: 401 with no token, 403 with any token.
+Only `health` and `info` are exposed. `GET /actuator/health` is 200 `UP` without details. `env`, `beans`, `heapdump`, `metrics` and `shutdown` are not exposed: since Lab 6 the chain lets `/actuator/**` through, so they answer **404** (with or without a token) instead of 401/403.
+
+## Downstream (Lab 6)
+
+One call to another system: the **budget service**.
+
+- **Call:** `POST {app.downstream.base-url}/budget/reservations` with `{"requestId": "<uuid>", "businessKey": "PR-19"}` (ids only, no title). Sent **once**, with `X-Correlation-Id`.
+- **Kind:** a **required** call. It runs **before** the status change `DRAFT -> APPROVED`. Approve happens only if the budget service says yes.
+- **On timeout: the action FAILS.** A timeout does **not** approve. The portal sees **503** `DOWNSTREAM` `downstream unavailable`, and the row stays **`DRAFT`**.
+
+| | Required call (our column) |
+| --- | --- |
+| When | Before the status change (`DRAFT -> APPROVED`) |
+| Timeout, connection refused, 429, 5xx | **503** `DOWNSTREAM`. Row unchanged: `DRAFT` |
+| Other 4xx (400, 401, 404, 409...) | **422** `DOWNSTREAM_REJECTED`. Row unchanged: `DRAFT` |
+| What we log | `correlationId=...` and `purchase request <uuid> not approved: downstream unavailable (...)` |
+| Second time | The row is already `APPROVED`: the service returns it (200) and does **not** call the budget service again |
+
+How it is built:
+
+- Port `BudgetCheck` lives in `domain` (no Spring, no `java.net.http`). The two domain errors are `DownstreamUnavailable` ("try later") and `DownstreamRejected` ("we sent something they refuse"), both `RuntimeException`.
+- Adapter `HttpBudgetCheck` lives in `client`. `RestClient` is built by `DownstreamClient.downstream(builder, DownstreamProperties)`: connect timeout and read timeout are both `app.downstream.timeout` (`2s` in dev). The `@Bean` uses Boot's `RestClient.Builder`, so the call is timed by Micrometer.
+- `RestClientResponseException` (4xx/5xx) and `ResourceAccessException` (timeout, no status) are mapped inside the adapter. The service never sees a Spring type.
+- **No retry.** The POST is attempted once. We have **no read to retry** (there is no GET to the budget service).
+- `springdoc` lists **422** and **503** on the approve operation.
+
+Tests that lock this column:
+
+- `HttpBudgetCheckTest` (real socket, JDK `HttpServer` on `127.0.0.1`, no Spring): handler sleeps 1 s, client built with `Duration.ofMillis(200)` -> `DownstreamUnavailable`. A fast **503** -> `DownstreamUnavailable` and the server saw **1** request. A fast **400** -> `DownstreamRejected`, 1 request. The outbound POST carries the MDC correlation id.
+- `RequestServiceTest`: unavailable and rejected both keep the row `DRAFT`, one call; a second approve does not call the budget again.
+- `RequestApiIntegrationTest` (PostgreSQL): 503 `DOWNSTREAM` and 422 `DOWNSTREAM_REJECTED`, row still `DRAFT` in the database.
+
+## Correlation id and signals (Lab 6)
+
+`CorrelationFilter` runs at `Ordered.HIGHEST_PRECEDENCE`, before Spring Security. It chooses **one** id per request, echoes it in the `X-Correlation-Id` response header and puts it in MDC. The advice, the 401 entry point and the 403 handler all read it with `CorrelationFilter.correlation()`; nobody else mints an id (`missing` would mean the filter did not run).
+
+- A clean caller header (non-blank, at most 64 characters, no whitespace) is kept. Otherwise one UUID is generated.
+- The same value is in: the request header, the response header, the 400/401/403/422/503 body, the outbound POST, and the log line.
+- Log pattern: `logging.pattern.level: "%5p correlationId=%X{correlationId:-}"`. Example line on a timeout:
+  `INFO correlationId=pr-4421 ... purchase request 3f2c... not approved: downstream unavailable (downstream timeout or connection refused)`.
+  The line has ids only: no title, no IIN, no password, no `Bearer` token.
+
+Two signals ship: **logs** (with `correlationId=`) and **metrics** (in-process, from the observed `RestClient.Builder`). `GET /actuator/metrics` stays **404**: `exposure.include` is still `health,info`.
+
+## Docker (Lab 6)
+
+`Dockerfile` at the root: Maven builds the jar in the build stage (`-DskipTests`, the tests already ran in Actions); the run stage is `eclipse-temurin:21-jre-jammy` plus one `app.jar`, running as user `app` (uid 10001). No source, no Maven, no secret in the image. `.dockerignore` excludes `target`, `.git`, `.idea`, `.env`, `*.md`.
+
+PostgreSQL runs on the host (`docker compose up -d` from `compose.yaml`). Inside the container `localhost` is the container itself, so the database is `host.docker.internal`.
+
+```text
+docker build -t purchase-requests:local .
+docker run --rm -p 8080:8080 ^
+  -e SPRING_PROFILES_ACTIVE=prod ^
+  -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css ^
+  -e CSS_DB_USER=css ^
+  -e CSS_DB_PASSWORD=css ^
+  -e CSS_JWT_SECRET=<32+ characters, the dev secret is fine here> ^
+  -e APP_DOWNSTREAM_BASEURL=http://host.docker.internal:9090 ^
+  purchase-requests:local
+```
+
+(On macOS/Linux use `\` instead of `^`.) Proof on the laptop, no public host:
+
+```text
+GET http://localhost:8080/actuator/health
+HTTP/1.1 200
+{"status":"UP"}
+
+GET http://localhost:8080/actuator/env
+404
+```
+
+## CI (Lab 6)
+
+`.github/workflows/ci.yml` runs `mvn -B -ntp verify` on every push and pull request, Temurin 21, against a `postgres:16` service (`css`/`css`, dev profile). There is no deploy job and no secret.
+
+Green verify run: <PASTE THE ACTIONS RUN URL HERE>
+
+## Freeze
+
+See `CHANGELOG.md`. After local health is 200 and Actions is green, only bug fixes (a failing test, a boot error from a missing env var), the README, the diagram and the CHANGELOG change until the week 15 defense.
 
 ## Database (Lab 3)
 

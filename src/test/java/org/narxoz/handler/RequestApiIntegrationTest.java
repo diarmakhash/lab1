@@ -4,22 +4,31 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.narxoz.config.Application;
+import org.narxoz.domain.BudgetCheck;
+import org.narxoz.domain.DownstreamRejected;
+import org.narxoz.domain.DownstreamUnavailable;
 import org.narxoz.persistence.RequestJpa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.narxoz.domain.RequestStatus.APPROVED;
 import static org.narxoz.domain.RequestStatus.DRAFT;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * The whole app on the dev profile against real PostgreSQL, with real logins and real tokens:
  * the second POST of a key is 409 and the row count stays 1; REQUESTER approve is 403 and the row stays DRAFT;
  * APPROVER approve moves it to APPROVED. NO @Transactional here: counts must see committed rows.
+ * Lab 6: the budget service is a mock port (nothing listens on 9090 in CI); the real socket is in HttpBudgetCheckTest.
  */
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
@@ -44,6 +54,9 @@ class RequestApiIntegrationTest {
 
     @Autowired
     private ObjectMapper json;
+
+    @MockitoBean
+    private BudgetCheck budget; // says yes unless a test makes it throw
 
     @BeforeEach
     void empty() {
@@ -139,7 +152,7 @@ class RequestApiIntegrationTest {
     }
 
     @Test
-    void approverApprovesThenASecondApproveIs409() throws Exception {
+    void approverApprovesThenASecondApproveDoesNotCallTheBudgetAgain() throws Exception {
         String location = create(requester(), "PR-31");
         String approver = approver();
 
@@ -149,12 +162,43 @@ class RequestApiIntegrationTest {
 
         assertEquals(Optional.of(APPROVED), requests.findStatus("PR-31"));
 
+        // Lab 6: a safe retry from the portal returns the row and does not reserve the budget twice
         mvc.perform(post(location + "/approve").header("Authorization", approver))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("TRANSITION_FORBIDDEN"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
 
+        verify(budget, times(1)).reserve(any(), any());
         assertEquals(Optional.of(APPROVED), requests.findStatus("PR-31"));
         assertEquals(1, requests.count("PR-31")); // approve changes a status, it never deletes or adds a row
+    }
+
+    @Test
+    void budgetTimeoutIs503AndTheRowStaysDraft() throws Exception {
+        String location = create(requester(), "PR-32");
+        doThrow(new DownstreamUnavailable("downstream timeout or connection refused")).when(budget).reserve(any(), any());
+
+        mvc.perform(post(location + "/approve").header("Authorization", approver()).header("X-Correlation-Id", "pr-4421"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("DOWNSTREAM"))
+                .andExpect(jsonPath("$.message").value("downstream unavailable"))
+                .andExpect(jsonPath("$.correlationId").value("pr-4421"))
+                .andExpect(header().string("X-Correlation-Id", "pr-4421"));
+
+        assertEquals(Optional.of(DRAFT), requests.findStatus("PR-32")); // timeout does NOT approve
+        verify(budget, times(1)).reserve(any(), any());
+    }
+
+    @Test
+    void budgetRejectedIs422AndTheRowStaysDraft() throws Exception {
+        String location = create(requester(), "PR-33");
+        doThrow(new DownstreamRejected("downstream 400")).when(budget).reserve(any(), any());
+
+        mvc.perform(post(location + "/approve").header("Authorization", approver()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("DOWNSTREAM_REJECTED"))
+                .andExpect(jsonPath("$.message").value("downstream rejected the request"));
+
+        assertEquals(Optional.of(DRAFT), requests.findStatus("PR-33"));
     }
 
     @Test
@@ -191,14 +235,14 @@ class RequestApiIntegrationTest {
     }
 
     @Test
-    void envHeapdumpAndBeansStayClosed() throws Exception {
-        // not exposed (Lab 4) and now also not in the rules table: no token is 401, any token is 403
-        mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/actuator/heapdump")).andExpect(status().isUnauthorized());
+    void envHeapdumpMetricsAndBeansAre404() throws Exception {
+        // Lab 6: only health and info are exposed; everything else under /actuator is 404, with or without a token
+        mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/heapdump")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isNotFound());
         String token = approver();
-        mvc.perform(get("/actuator/env").header("Authorization", token)).andExpect(status().isForbidden());
-        mvc.perform(get("/actuator/heapdump").header("Authorization", token)).andExpect(status().isForbidden());
-        mvc.perform(get("/actuator/beans").header("Authorization", token)).andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/env").header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/beans").header("Authorization", token)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -222,6 +266,8 @@ class RequestApiIntegrationTest {
                 .andExpect(jsonPath(approve + ".post.responses['200']").exists())
                 .andExpect(jsonPath(approve + ".post.responses['401']").exists())
                 .andExpect(jsonPath(approve + ".post.responses['403']").exists())
+                .andExpect(jsonPath(approve + ".post.responses['422']").exists())
+                .andExpect(jsonPath(approve + ".post.responses['503']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.responses['200']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.responses['400']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.responses['401']").exists())
