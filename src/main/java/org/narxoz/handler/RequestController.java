@@ -74,9 +74,9 @@ public class RequestController {
     }
 
     @PostMapping(path = "/{id}/approve", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Approve a purchase request: DRAFT -> APPROVED (APPROVER only)")
+    @Operation(summary = "Approve a purchase request: budget check, then DRAFT -> APPROVED (APPROVER only)")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Approved; status is APPROVED",
+            @ApiResponse(responseCode = "200", description = "Approved; status is APPROVED (also when it already was: no second budget call)",
                     content = @Content(schema = @Schema(implementation = RequestResponse.class))),
             @ApiResponse(responseCode = "400", description = "VALIDATION: the id is not a UUID",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -87,6 +87,10 @@ public class RequestController {
             @ApiResponse(responseCode = "404", description = "NOT_FOUND: no purchase request with this id",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "TRANSITION_FORBIDDEN: the status table does not allow this move",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "422", description = "DOWNSTREAM_REJECTED: the budget service rejected the reservation; status stays DRAFT",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "503", description = "DOWNSTREAM: the budget service timed out or answered 429/5xx; status stays DRAFT",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public RequestResponse approve(@PathVariable UUID id, Authentication caller) {

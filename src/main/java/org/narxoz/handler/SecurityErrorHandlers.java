@@ -43,10 +43,9 @@ public class SecurityErrorHandlers implements AuthenticationEntryPoint, AccessDe
 
     private void write(HttpServletRequest request, HttpServletResponse response,
                        int status, String code, String message) throws IOException {
-        String correlationId = ApiExceptionHandler.correlationId(request);
+        String correlationId = CorrelationFilter.correlation(); // chosen by the filter, never a second id
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setHeader(ApiExceptionHandler.CORRELATION_HEADER, correlationId);
         json.writeValue(response.getOutputStream(), new ErrorResponse(code, message, correlationId));
     }
 }
