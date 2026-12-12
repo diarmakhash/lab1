@@ -1,11 +1,13 @@
 package org.narxoz.config;
 
+import org.narxoz.domain.BudgetCheck;
 import org.narxoz.domain.BusinessKey;
+import org.narxoz.domain.DownstreamRejected;
+import org.narxoz.domain.DownstreamUnavailable;
 import org.narxoz.domain.DuplicateRequest;
 import org.narxoz.domain.PurchaseRequest;
 import org.narxoz.domain.RequestId;
 import org.narxoz.domain.RequestNotFound;
-import org.narxoz.domain.RequestNotifier;
 import org.narxoz.domain.RequestStatus;
 import org.narxoz.domain.Rule;
 import org.narxoz.domain.TransitionForbidden;
@@ -25,17 +27,17 @@ public class RequestService {
 
     private final Rule rules;
     private final RequestJpa requests;
-    private final RequestNotifier notifier;
+    private final BudgetCheck budget;
 
-    public RequestService(Rule rules, RequestJpa requests, RequestNotifier notifier) {
+    public RequestService(Rule rules, RequestJpa requests, BudgetCheck budget) {
         this.rules = rules;
         this.requests = requests;
-        this.notifier = notifier;
+        this.budget = budget;
     }
 
+    /** Week 4 dry run: only the rules decide. No row, no budget call. */
     public RequestStatus processMove(RequestId id, RequestStatus from, RequestStatus to) {
         rules.check(id, from, to);
-        notifier.statusChanged(id, to);
         return to;
     }
 
@@ -66,19 +68,38 @@ public class RequestService {
      * Lab 5: the locked move DRAFT -> APPROVED. The URL rule already lets only APPROVER in;
      * @PreAuthorize is the second lock, so another controller cannot forget the role.
      * The actor comes from the token (Authentication.getName()), never from a JSON field.
+     *
+     * Lab 6: the budget reservation is a REQUIRED call, made BEFORE the status changes.
+     * - budget says yes            -> UPDATE to APPROVED, 200
+     * - timeout / 429 / 5xx        -> DownstreamUnavailable, 503 DOWNSTREAM, row stays DRAFT
+     * - other 4xx                  -> DownstreamRejected, 422 DOWNSTREAM_REJECTED, row stays DRAFT
+     * - row is already APPROVED    -> returned as is, the budget service is NOT called again
      */
     @PreAuthorize("hasRole('APPROVER')")
     @Transactional
     public PurchaseRequest approve(RequestId id, String actor) {
         PurchaseRequest current = requests.findById(id.uuid())
                 .orElseThrow(() -> new RequestNotFound(id));
+        if (current.status() == RequestStatus.APPROVED) {
+            // a safe retry from the portal: the budget is never reserved twice
+            log.info("purchase request {} already APPROVED, budget not called again", id.value());
+            return current;
+        }
         try {
             rules.check(id, current.status(), RequestStatus.APPROVED);
         } catch (IllegalStateException ex) {
             throw new TransitionForbidden(current.status(), RequestStatus.APPROVED); // the row does not change
         }
+        try {
+            budget.reserve(id, current.businessKey()); // one POST, before the UPDATE
+        } catch (DownstreamUnavailable | DownstreamRejected ex) {
+            // ids only: no title, no token. The pattern adds correlationId=... to this line.
+            log.info("purchase request {} not approved: {} ({})",
+                    id.value(), ex instanceof DownstreamUnavailable ? "downstream unavailable" : "downstream rejected",
+                    ex.getMessage());
+            throw ex; // the UPDATE never ran: the row stays DRAFT
+        }
         requests.updateStatus(id.uuid(), RequestStatus.APPROVED);
-        notifier.statusChanged(id, RequestStatus.APPROVED);
         log.info("purchase request {} approved by {}", id.value(), actor); // the name, never the token
         return new PurchaseRequest(id, current.businessKey(), RequestStatus.APPROVED, current.title());
     }

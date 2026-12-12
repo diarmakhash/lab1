@@ -16,6 +16,7 @@ spring:
 
 # Boot's default error page must not leak internals
 server:
+  port: ${PORT:8080}        # Lab 6: a fallback is right for the port (never for a password)
   error:
     include-stacktrace: never
     include-message: never
@@ -26,7 +27,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info   # env, beans, heapdump, shutdown stay hidden
+        include: health,info   # env, beans, heapdump, metrics, shutdown stay hidden (404)
   endpoint:
     health:
       show-details: never      # health does not list datasource details
@@ -44,6 +45,11 @@ info:
 app:
   jwt:
     issuer: purchases
+
+# Lab 6: every log line carries the id CorrelationFilter chose; "-" outside a request
+logging:
+  pattern:
+    level: "%5p correlationId=%X{correlationId:-}"
 
 springdoc:
   override-with-generic-response: false   # the spec lists only the statuses we declared
