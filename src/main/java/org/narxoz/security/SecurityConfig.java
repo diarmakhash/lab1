@@ -62,6 +62,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         // the auth page: exact files only, so nothing here opens /api
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.css", "/app.js", "/favicon.ico").permitAll()
+                        // demo stub of the budget service (exists only when app.budget-stub.enabled=true; else 404)
+                        .requestMatchers(HttpMethod.POST, "/budget/reservations").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/purchase-requests/*/approve").hasRole(APPROVER)
                         .requestMatchers(HttpMethod.GET, "/api/me").hasAnyRole(REQUESTER, APPROVER)

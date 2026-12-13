@@ -251,9 +251,41 @@ GET http://localhost:8080/actuator/env
 
 ## CI (Lab 6)
 
-`.github/workflows/ci.yml` runs `mvn -B -ntp verify` on every push and pull request, Temurin 21, against a `postgres:16` service (`css`/`css`, dev profile). There is no deploy job and no secret.
+`.github/workflows/ci.yml` runs `mvn -B -ntp verify` on every push and pull request, Temurin 21, against a `postgres:16` service (`css`/`css`, dev profile). A second job, `deploy`, runs only after `verify` is green and only on a push to `main`; a pull request stops at `verify`. It calls the Render deploy hook kept in the GitHub secret `RENDER_DEPLOY_HOOK` (not in the file, not in the log). Render auto-deploy is **off**, so this job is the only deploy.
 
 Green verify run: <PASTE THE ACTIONS RUN URL HERE>
+
+## Architecture
+
+One **modular monolith**: one Spring Boot program, one PostgreSQL database. Modules (packages): `domain` (status machine, rules, ports), `persistence` (JPA + Flyway), `handler` (REST), `security` (JWT), `client` (budget service adapter), `config` (wiring, service). Arrows point inward to `domain`.
+
+- External systems: PostgreSQL, the budget service (one required HTTP call before approve).
+- Could become a service later: the budget check (`BudgetCheck` port + `client` adapter) is already behind an interface.
+- No second service is split out for the defense.
+
+## Public server (Render)
+
+| What | Value |
+| --- | --- |
+| Frontend (same process, `/`) | `<PASTE https://....onrender.com/>` |
+| API | same host, `/api/v1/...`; Swagger: `/swagger-ui.html` |
+| Health | `<host>/actuator/health` -> 200 `UP`; `/actuator/env`, `/actuator/heapdump` -> 404 |
+| Database created | `<PASTE DATE>` (PostgreSQL on Render; Flyway `V1` ran on first boot) |
+
+The free web service sleeps after idle time: open `/actuator/health` first and wait for 200.
+
+Environment variables on Render (values live only in the dashboard, never in git):
+
+| Name | Meaning |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `dev,prod` - `prod` overrides every setting of `dev`; `dev` only supplies the two classroom users (the page lists them as dev-only) |
+| `CSS_DB_URL` | `jdbc:postgresql://<internal host>:5432/<db>` (no password in the URL) |
+| `CSS_DB_USER` / `CSS_DB_PASSWORD` | from the Render database, not `css`/`css` |
+| `CSS_JWT_SECRET` | random, 32+ characters |
+| `APP_DOWNSTREAM_BASEURL` | `http://localhost:10000` (the demo budget stub below) |
+| `APP_BUDGET_STUB_ENABLED` | `true` on the demo host only |
+
+No real budget service exists on the public host, so `BudgetStubController` (off by default) answers `POST /budget/reservations` with 200 and the server calls itself. Approve still runs the real required call through `RestClient` before the status change.
 
 ## Freeze
 

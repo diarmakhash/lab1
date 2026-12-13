@@ -28,3 +28,15 @@ jobs:
           java-version: "21"
           cache: maven
       - run: mvn -B -ntp verify
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The hook URL is a GitHub secret. Render auto-deploy is OFF, so this is the only deploy.
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
