@@ -11,3 +11,5 @@ app:
     timeout: 2s
   jwt:
     secret: ${CSS_JWT_SECRET}   # no default: prod does not start without it
+  budget-stub:
+    enabled: ${APP_BUDGET_STUB_ENABLED:false}   # true only on the public demo host: no real budget service exists there
