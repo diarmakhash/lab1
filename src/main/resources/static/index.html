@@ -3,102 +3,193 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Purchase Request System · Sign in</title>
+    <title>Purchase Request System · Saryarka Freight</title>
+    <meta name="description" content="Saryarka Freight internal portal: file purchase requests for warehouses and the fleet and follow them to the order.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2a43'/%3E%3Cpath d='M7 21l6-10 4 6 3-4 5 8z' fill='%23ffc72c'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<header class="top">
-    <div class="wrap">
-        <div class="brand">
-            <span class="logo" aria-hidden="true">PR</span>
-            <div>
-                <h1>Purchase Request System</h1>
-                <p class="sub">Track a purchase request from DRAFT to APPROVED and ORDERED.</p>
+
+<!-- ===================== SIGNED OUT ===================== -->
+<div id="auth" class="auth">
+    <aside class="auth-side">
+        <div class="brand brand-light">
+            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc72c"/><path d="M7 22l6-10 4 6 3-4 5 8z" fill="#0f2a43"/></svg>
+            <span class="brand-name">Saryarka Freight</span>
+        </div>
+
+        <div class="auth-copy">
+            <h1>Purchase Request System</h1>
+            <p class="lead">Order what the warehouses and the fleet need without email chains. File a request, get it approved, follow it to the order.</p>
+
+            <ol class="route" aria-label="Life of a request">
+                <li><span class="stop"></span><b>Draft</b><small>You file it</small></li>
+                <li><span class="stop"></span><b>Approved</b><small>A manager signs off</small></li>
+                <li><span class="stop"></span><b>Ordered</b><small>Procurement orders it</small></li>
+            </ol>
+
+            <div class="roles">
+                <div class="role">
+                    <span class="chip requester">REQUESTER</span>
+                    <p>Warehouse and fleet staff. Create requests and read their status.</p>
+                </div>
+                <div class="role">
+                    <span class="chip approver">APPROVER</span>
+                    <p>Department managers. Everything a requester does, plus approving a draft.</p>
+                </div>
             </div>
         </div>
-        <div class="roles">
-            <div class="role"><span class="chip requester">REQUESTER</span> creates and reads requests</div>
-            <div class="role"><span class="chip approver">APPROVER</span> also approves: DRAFT &rarr; APPROVED</div>
+
+        <p class="auth-foot">Saryarka Freight internal portal · CSS-3008 course project</p>
+    </aside>
+
+    <main class="auth-main">
+        <div class="signin">
+            <h2>Sign in</h2>
+            <p class="muted">Use your work account to open the request desk.</p>
+
+            <form id="login-form" autocomplete="off">
+                <label for="username">Username</label>
+                <input id="username" name="username" autocomplete="off" required>
+
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="off" required>
+
+                <button type="submit" class="btn primary block">Sign in</button>
+            </form>
+
+            <div id="login-error" class="alert error" role="alert" hidden></div>
+            <div id="signed-out" class="alert info" hidden></div>
+
+            <div class="demo">
+                <p class="demo-title">Demo accounts <span class="tag">dev only</span></p>
+                <button type="button" class="demo-user" data-user="aigerim" data-pass="requester-dev">
+                    <span class="avatar">A</span>
+                    <span class="who"><b>aigerim</b><small>password: requester-dev</small></span>
+                    <span class="chip requester">REQUESTER</span>
+                </button>
+                <button type="button" class="demo-user" data-user="daniyar" data-pass="approver-dev">
+                    <span class="avatar alt">D</span>
+                    <span class="who"><b>daniyar</b><small>password: approver-dev</small></span>
+                    <span class="chip approver">APPROVER</span>
+                </button>
+                <p class="small muted">These two accounts exist only on the dev profile. Click one to fill the form.</p>
+            </div>
+
+            <button type="button" id="try-anon" class="link">Try the API without signing in</button>
         </div>
-    </div>
-</header>
+    </main>
+</div>
 
-<main class="wrap grid">
-    <!-- Left: who you are -->
-    <section class="card" id="login-card">
-        <h2>Sign in</h2>
-        <form id="login-form" autocomplete="off">
-            <label>Username
-                <input id="username" name="username" required>
-            </label>
-            <label>Password
-                <input id="password" name="password" type="password" required>
-            </label>
-            <button type="submit" class="primary">Sign in</button>
-        </form>
-        <div id="login-error" class="error" hidden></div>
-
-        <div class="devusers">
-            <p class="label">Dev-only users <span class="muted">(<code>dev</code> profile, laptop only)</span></p>
-            <button type="button" class="devuser" data-user="aigerim" data-pass="requester-dev">
-                <b>aigerim</b> / requester-dev <span class="chip requester">REQUESTER</span>
-            </button>
-            <button type="button" class="devuser" data-user="daniyar" data-pass="approver-dev">
-                <b>daniyar</b> / approver-dev <span class="chip approver">APPROVER</span>
-            </button>
+<!-- ===================== SIGNED IN ===================== -->
+<div id="app" hidden>
+    <header class="bar">
+        <div class="bar-in">
+            <div class="brand">
+                <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f2a43"/><path d="M7 22l6-10 4 6 3-4 5 8z" fill="#ffc72c"/></svg>
+                <span class="brand-name">Saryarka Freight</span>
+                <span class="brand-sep"></span>
+                <span class="brand-product">Purchase Request System</span>
+            </div>
+            <div class="me">
+                <span class="timer" title="The access token lasts 15 minutes">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4.4l3 1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    <span id="me-expires">15:00</span>
+                </span>
+                <span id="me-avatar" class="avatar"></span>
+                <span class="me-text"><b id="me-name"></b><span id="me-role"></span></span>
+                <button type="button" id="logout" class="btn ghost">Sign out</button>
+            </div>
         </div>
-    </section>
+    </header>
 
-    <section class="card" id="me-card" hidden>
-        <h2>Signed in</h2>
-        <dl class="facts">
-            <dt>User</dt><dd id="me-name"></dd>
-            <dt>Role</dt><dd id="me-role"></dd>
-            <dt>Token</dt><dd>kept in memory only, never shown <span class="muted">(Bearer)</span></dd>
-            <dt>Expires</dt><dd id="me-expires"></dd>
-        </dl>
-        <button type="button" id="logout" class="ghost">Log out</button>
-    </section>
-
-    <!-- Right: the API -->
-    <section class="card wide">
-        <h2>Purchase requests <span class="muted">/api/v1/purchase-requests</span></h2>
-
-        <form id="create-form" class="row" autocomplete="off">
-            <label>Business key
-                <input id="business-key" required>
-            </label>
-            <label class="grow">Title
-                <input id="title" maxlength="120" value="Laptops for the lab" required>
-            </label>
-            <button type="submit" class="primary">Create</button>
-        </form>
-
-        <form id="read-form" class="row" autocomplete="off">
-            <label class="grow">Request id (UUID)
-                <input id="request-id" placeholder="created id appears here">
-            </label>
-            <button type="submit">Read</button>
-            <button type="button" id="approve" class="approve">Approve</button>
-        </form>
-        <p class="hint">Approve is the locked action: only <span class="chip approver">APPROVER</span> may do it.
-            A <span class="chip requester">REQUESTER</span> gets 403 and the row stays as it was.</p>
-
-        <div id="request-card" class="request" hidden>
-            <div><span class="muted">Business key</span> <b id="rq-key"></b></div>
-            <div><span class="muted">Title</span> <span id="rq-title"></span></div>
-            <div><span class="muted">Status</span> <span id="rq-status" class="status"></span></div>
+    <main class="page">
+        <div class="page-head">
+            <h2>Purchase requests</h2>
+            <p id="page-sub" class="muted"></p>
         </div>
-    </section>
 
-    <section class="card wide">
-        <h2>Last response</h2>
-        <div id="result" class="result empty">No call yet. Sign in, or try Read without a token to see 401.</div>
-    </section>
-</main>
+        <div id="flash" class="alert" hidden role="status"></div>
 
-<footer class="wrap muted small">
-    CSS-3008 · Lab 5 · The page talks to the same Spring Boot process. API docs: <a href="/swagger-ui.html">/swagger-ui.html</a>
+        <div class="layout">
+            <section class="col-side">
+                <form id="create-form" class="panel" autocomplete="off">
+                    <h3>New request</h3>
+                    <label for="business-key">Request number</label>
+                    <input id="business-key" required>
+                    <label for="title">What do you need?</label>
+                    <input id="title" maxlength="120" required>
+                    <button type="submit" class="btn primary block">Create request</button>
+                </form>
+
+                <form id="read-form" class="panel" autocomplete="off">
+                    <h3>Open a request</h3>
+                    <label for="request-id">Request id</label>
+                    <input id="request-id" placeholder="Paste a request id">
+                    <button type="submit" class="btn block">Open request</button>
+                </form>
+            </section>
+
+            <section class="col-main">
+                <div id="detail-empty" class="panel empty">
+                    <svg viewBox="0 0 64 48" aria-hidden="true"><rect x="4" y="14" width="40" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M44 22h10l6 7v11H44z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="42" r="5" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="52" cy="42" r="5" fill="#fff" stroke="currentColor" stroke-width="2"/></svg>
+                    <h3>No request open</h3>
+                    <p class="muted">Create a request on the left, or open one by its id.</p>
+                </div>
+
+                <article id="detail" class="panel detail" hidden>
+                    <div class="detail-head">
+                        <div>
+                            <p class="kicker">Request <b id="rq-key"></b></p>
+                            <h3 id="rq-title"></h3>
+                        </div>
+                        <span id="rq-status" class="status"></span>
+                    </div>
+
+                    <ol id="pipe" class="pipe" aria-label="Request progress"></ol>
+                    <p id="pipe-note" class="pipe-note" hidden></p>
+
+                    <div id="notice" class="alert" hidden role="status"></div>
+
+                    <div class="detail-actions">
+                        <button type="button" id="approve" class="btn approve">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6.5a5 5 0 0110 0V9M4 9h12v8H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                            Approve request
+                        </button>
+                        <p id="approve-help" class="small muted"></p>
+                    </div>
+
+                    <dl class="meta">
+                        <dt>Request id</dt><dd><code id="rq-id"></code></dd>
+                    </dl>
+                </article>
+
+                <section class="panel">
+                    <div class="panel-head"><h3>My requests this session</h3></div>
+                    <div id="list-empty" class="muted small">Requests you create or open appear here.</div>
+                    <table id="list" class="list" hidden>
+                        <thead><tr><th>Number</th><th>Item</th><th>Status</th><th></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </section>
+            </section>
+        </div>
+
+        <section class="panel log">
+            <div class="panel-head">
+                <h3>Activity</h3>
+                <span class="muted small">Every call the page makes, newest first</span>
+            </div>
+            <ul id="log" class="log-list">
+                <li class="muted small">No calls yet.</li>
+            </ul>
+        </section>
+    </main>
+</div>
+
+<footer class="foot">
+    <span>Purchase Request System · Saryarka Freight</span>
+    <a href="/swagger-ui.html">API documentation</a>
 </footer>
 
 <script src="/app.js"></script>

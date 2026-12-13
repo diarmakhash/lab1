@@ -253,7 +253,7 @@ GET http://localhost:8080/actuator/env
 
 `.github/workflows/ci.yml` runs `mvn -B -ntp verify` on every push and pull request, Temurin 21, against a `postgres:16` service (`css`/`css`, dev profile). A second job, `deploy`, runs only after `verify` is green and only on a push to `main`; a pull request stops at `verify`. It calls the Render deploy hook kept in the GitHub secret `RENDER_DEPLOY_HOOK` (not in the file, not in the log). Render auto-deploy is **off**, so this job is the only deploy.
 
-Green verify run: <PASTE THE ACTIONS RUN URL HERE>
+Green verify run: https://github.com/diarmakhash/lab1/actions/runs/49116850200
 
 ## Architecture
 
@@ -267,10 +267,10 @@ One **modular monolith**: one Spring Boot program, one PostgreSQL database. Modu
 
 | What | Value |
 | --- | --- |
-| Frontend (same process, `/`) | `<PASTE https://....onrender.com/>` |
+| Frontend (same process, `/`) | `https://purchase-requests.onrender.com/` |
 | API | same host, `/api/v1/...`; Swagger: `/swagger-ui.html` |
 | Health | `<host>/actuator/health` -> 200 `UP`; `/actuator/env`, `/actuator/heapdump` -> 404 |
-| Database created | `<PASTE DATE>` (PostgreSQL on Render; Flyway `V1` ran on first boot) |
+| Database created | `2026-12-13` (PostgreSQL on Render; Flyway `V1` ran on first boot) |
 
 The free web service sleeps after idle time: open `/actuator/health` first and wait for 200.
 
