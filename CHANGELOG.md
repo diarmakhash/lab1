@@ -12,3 +12,9 @@
 - CD: `deploy` job in `ci.yml` (needs `verify`, push to `main` only, Render deploy hook in a GitHub secret)
 - Demo budget stub (off by default) so approve works on the public host
 - README: architecture, public URLs, environment variable names
+
+
+## Registration (requested by the lecturer)
+- Create account on the sign-in page: `POST /api/v1/auth/register`, table `app_user` (Flyway V2), BCrypt hashes
+- Every new account is a REQUESTER; APPROVER stays a dev account
+- New tests: RegisterControllerTest, AccountServiceTest, RegistrationApiIntegrationTest

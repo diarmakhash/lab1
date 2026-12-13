@@ -67,7 +67,7 @@ The filter chain in `SecurityConfig` is this table, top to bottom. The first mat
 
 | Action | REQUESTER | APPROVER | No token |
 | --- | --- | --- | --- |
-| `POST /api/v1/auth/login` | anyone | anyone | allowed |
+| `POST /api/v1/auth/login`, `POST /api/v1/auth/register` | anyone | anyone | allowed |
 | `GET /actuator/health`, `GET /actuator/info` | anyone | anyone | allowed |
 | Other `/actuator/**` (Lab 6) | 404 | 404 | 404 (not exposed) |
 | Auth page: `/`, `/index.html`, `/app.css`, `/app.js` | anyone | anyone | allowed |
@@ -253,7 +253,7 @@ GET http://localhost:8080/actuator/env
 
 `.github/workflows/ci.yml` runs `mvn -B -ntp verify` on every push and pull request, Temurin 21, against a `postgres:16` service (`css`/`css`, dev profile). A second job, `deploy`, runs only after `verify` is green and only on a push to `main`; a pull request stops at `verify`. It calls the Render deploy hook kept in the GitHub secret `RENDER_DEPLOY_HOOK` (not in the file, not in the log). Render auto-deploy is **off**, so this job is the only deploy.
 
-Green verify run: https://github.com/diarmakhash/lab1/actions/runs/49116850200
+Green verify run: <PASTE THE ACTIONS RUN URL HERE>
 
 ## Architecture
 
@@ -267,10 +267,10 @@ One **modular monolith**: one Spring Boot program, one PostgreSQL database. Modu
 
 | What | Value |
 | --- | --- |
-| Frontend (same process, `/`) | `https://purchase-requests.onrender.com/` |
+| Frontend (same process, `/`) | `<PASTE https://....onrender.com/>` |
 | API | same host, `/api/v1/...`; Swagger: `/swagger-ui.html` |
 | Health | `<host>/actuator/health` -> 200 `UP`; `/actuator/env`, `/actuator/heapdump` -> 404 |
-| Database created | `2026-12-13` (PostgreSQL on Render; Flyway `V1` ran on first boot) |
+| Database created | `<PASTE DATE>` (PostgreSQL on Render; Flyway `V1` ran on first boot) |
 
 The free web service sleeps after idle time: open `/actuator/health` first and wait for 200.
 
@@ -286,6 +286,17 @@ Environment variables on Render (values live only in the dashboard, never in git
 | `APP_BUDGET_STUB_ENABLED` | `true` on the demo host only |
 
 No real budget service exists on the public host, so `BudgetStubController` (off by default) answers `POST /budget/reservations` with 200 and the server calls itself. Approve still runs the real required call through `RestClient` before the status change.
+
+## Registration
+
+Anyone can create an account on the sign-in page (the tab **Create account**). This is an addition to Lab 5 that the course lecturer asked for: the Lab 5 text says "no user table", so a table for accounts exists only because of that request.
+
+- `POST /api/v1/auth/register` with `{"username":"madina","password":"..."}` is open (no token), like login. **201** `{"username","role":"REQUESTER"}`, **400** `VALIDATION` (username 3 to 32 characters of `a-z 0-9 _`, password 8 to 72 characters), **409** `USERNAME_TAKEN`.
+- There is no `role` field. Every new account is a **REQUESTER**. The table has `CHECK (role IN ('REQUESTER'))`, so a third role or an APPROVER by registration is impossible. The only APPROVER is the dev user `daniyar`.
+- Flyway `V2__create_app_user.sql` creates `app_user` (`id uuid`, `username UNIQUE`, `password_hash`, `role`). `V1` is not edited.
+- The password is stored only as a BCrypt hash (`{bcrypt}...`). It is never returned and never logged.
+- Login looks for the user in order: the dev users (dev profile), then the database. A registered account gets the same 15-minute token with `roles: ["REQUESTER"]`.
+- Tests: `RegisterControllerTest` (201, 400, 409, no role field), `AccountServiceTest` (hash only, duplicate keeps the first row), `RegistrationApiIntegrationTest` (PostgreSQL: register, log in, 403 on approve, count stays 1).
 
 ## Freeze
 
