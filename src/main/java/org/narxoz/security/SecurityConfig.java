@@ -33,6 +33,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -56,7 +57,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(rules -> rules
                         // Boot's own error dispatch: keeps the original status instead of turning it into 401
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/info").permitAll()
                         // Lab 6: only health and info are exposed, so env, metrics, heapdump answer 404, not 401/403
                         .requestMatchers("/actuator/**").permitAll()
@@ -128,13 +129,26 @@ public class SecurityConfig {
                 User.withUsername("daniyar").password(encoder.encode("approver-dev")).roles(APPROVER).build());
     }
 
-    /** "Find the user, compare the hash." Without a user list (prod) every login is 401. */
+    /**
+     * "Find the user, compare the hash." Users come from every UserDetailsService, in order:
+     * the two dev users first (dev profile), then accounts registered in the database.
+     * Without any source every login is 401.
+     */
     @Bean
     AuthenticationManager authenticationManager(ObjectProvider<UserDetailsService> users, PasswordEncoder encoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(encoder);
-        provider.setUserDetailsService(users.getIfAvailable(() -> username -> {
+        List<UserDetailsService> sources = users.orderedStream().toList();
+        UserDetailsService lookup = username -> {
+            for (UserDetailsService source : sources) {
+                try {
+                    return source.loadUserByUsername(username);
+                } catch (UsernameNotFoundException notHere) {
+                    // not in this source: try the next one
+                }
+            }
             throw new UsernameNotFoundException(username);
-        }));
+        };
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(encoder);
+        provider.setUserDetailsService(lookup);
         return new ProviderManager(provider);
     }
 }

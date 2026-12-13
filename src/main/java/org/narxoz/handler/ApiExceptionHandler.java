@@ -6,6 +6,7 @@ import org.narxoz.domain.DownstreamUnavailable;
 import org.narxoz.domain.DuplicateRequest;
 import org.narxoz.domain.RequestNotFound;
 import org.narxoz.domain.TransitionForbidden;
+import org.narxoz.domain.UsernameTaken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -66,6 +67,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DuplicateRequest.class)
     ResponseEntity<ErrorResponse> duplicate(DuplicateRequest ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, "DUPLICATE", "business key already exists", request);
+    }
+
+    @ExceptionHandler(UsernameTaken.class)
+    ResponseEntity<ErrorResponse> usernameTaken(UsernameTaken ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "USERNAME_TAKEN", "username already taken", request);
     }
 
     @ExceptionHandler(TransitionForbidden.class)

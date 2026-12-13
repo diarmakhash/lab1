@@ -31,7 +31,7 @@
             <div class="roles">
                 <div class="role">
                     <span class="chip requester">REQUESTER</span>
-                    <p>Warehouse and fleet staff. Create requests and read their status.</p>
+                    <p>Warehouse and fleet staff. Create requests and read their status. Every new account is a requester.</p>
                 </div>
                 <div class="role">
                     <span class="chip approver">APPROVER</span>
@@ -45,8 +45,11 @@
 
     <main class="auth-main">
         <div class="signin">
-            <h2>Sign in</h2>
-            <p class="muted">Use your work account to open the request desk.</p>
+            <div class="tabs" role="tablist">
+                <button type="button" role="tab" id="tab-login" class="tab on" aria-selected="true" aria-controls="login-form">Sign in</button>
+                <button type="button" role="tab" id="tab-register" class="tab" aria-selected="false" aria-controls="register-form">Create account</button>
+            </div>
+            <p id="auth-sub" class="muted">Use your work account to open the request desk.</p>
 
             <form id="login-form" autocomplete="off">
                 <label for="username">Username</label>
@@ -56,6 +59,21 @@
                 <input id="password" name="password" type="password" autocomplete="off" required>
 
                 <button type="submit" class="btn primary block">Sign in</button>
+            </form>
+
+            <form id="register-form" autocomplete="off" hidden>
+                <label for="reg-username">Username</label>
+                <input id="reg-username" name="username" autocomplete="off" minlength="3" maxlength="32" pattern="[a-z0-9_]+" required>
+                <p class="field-hint">3 to 32 characters: lowercase letters, digits, underscore.</p>
+
+                <label for="reg-password">Password</label>
+                <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                <p class="field-hint">At least 8 characters.</p>
+
+                <label for="reg-password2">Repeat password</label>
+                <input id="reg-password2" name="password2" type="password" autocomplete="new-password" required>
+
+                <button type="submit" class="btn primary block">Create account</button>
             </form>
 
             <div id="login-error" class="alert error" role="alert" hidden></div>

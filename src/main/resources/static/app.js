@@ -223,15 +223,10 @@ async function anonymousCall(prefix) {
 
 // ---------------------------------------------------------------- login
 
-$("login-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    $("login-error").hidden = true;
-    $("signed-out").hidden = true;
+/** Log in with a name and password, then load who the token says we are. */
+async function signIn(username, password, welcome) {
     activity.length = 0;   // the activity list starts with this sign-in
-    const result = await call("POST", "/api/v1/auth/login", {
-        username: $("username").value,
-        password: $("password").value,
-    });
+    const result = await call("POST", "/api/v1/auth/login", { username, password });
     if (result.status !== 200) {
         accessToken = null; // a failed login stores nothing
         show($("login-error"), "error", describe(result));
@@ -244,9 +239,56 @@ $("login-form").addEventListener("submit", async (e) => {
     const me = await call("GET", "/api/me"); // the name and role shown come from the token, via the server
     if (me.status !== 200) { accessToken = null; show($("login-error"), "error", describe(me)); return; }
     signedIn(me.data);
+    if (welcome) flash("ok", welcome);
+}
+
+$("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").hidden = true;
+    $("signed-out").hidden = true;
+    await signIn($("username").value, $("password").value);
+});
+
+// --- registration: a new account is always a requester ---------------------
+
+function showTab(which) {
+    const register = which === "register";
+    $("login-form").hidden = register;
+    $("register-form").hidden = !register;
+    $("tab-login").classList.toggle("on", !register);
+    $("tab-register").classList.toggle("on", register);
+    $("tab-login").setAttribute("aria-selected", String(!register));
+    $("tab-register").setAttribute("aria-selected", String(register));
+    $("auth-sub").textContent = register
+        ? "New accounts are requesters. Approving stays with approvers."
+        : "Use your work account to open the request desk.";
+    $("login-error").hidden = true;
+}
+$("tab-login").addEventListener("click", () => showTab("login"));
+$("tab-register").addEventListener("click", () => showTab("register"));
+
+$("register-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").hidden = true;
+    $("signed-out").hidden = true;
+    const username = $("reg-username").value.trim();
+    const password = $("reg-password").value;
+    if (password !== $("reg-password2").value) {
+        show($("login-error"), "error", "The two passwords do not match.");
+        return;
+    }
+    const result = await call("POST", "/api/v1/auth/register", { username, password });
+    if (result.status !== 201) {
+        show($("login-error"), "error", describe(result));
+        return;
+    }
+    $("reg-password").value = "";
+    $("reg-password2").value = "";
+    await signIn(username, password, `Account ${username} created. You are signed in as a requester.`);
 });
 
 document.querySelectorAll(".demo-user").forEach((b) => b.addEventListener("click", () => {
+    showTab("login");
     $("username").value = b.dataset.user;
     $("password").value = b.dataset.pass;
     $("password").focus();
