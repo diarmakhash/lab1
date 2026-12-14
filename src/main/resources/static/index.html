@@ -3,44 +3,181 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Purchase Request System · Saryarka Freight</title>
-    <meta name="description" content="Saryarka Freight internal portal: file purchase requests for warehouses and the fleet and follow them to the order.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2a43'/%3E%3Cpath d='M7 21l6-10 4 6 3-4 5 8z' fill='%23ffc72c'/%3E%3C/svg%3E">
+    <title>GUW Shop · Clothing store</title>
+    <meta name="description" content="GUW Shop: everyday clothes cut for a long winter. Browse new arrivals, find a store, and read how delivery works. Store staff sign in to the purchase request portal.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M6 9h4l2 10 3-10h2l3 10 2-10h4l-4 15h-3l-3-9-3 9H10z' fill='%23ffc72c'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/app.css">
 </head>
 <body>
 
-<!-- ===================== SIGNED OUT ===================== -->
-<div id="auth" class="auth">
+<!-- Garment shapes reused by the product tiles (flat, one colour each) -->
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="g-tee" viewBox="0 0 120 120"><path d="M40 14l-28 16 10 22 14-6v58h48V46l14 6 10-22-28-16c-3 8-10 12-20 12s-17-4-20-12z" fill="currentColor"/></symbol>
+    <symbol id="g-hoodie" viewBox="0 0 120 120"><path d="M42 12c-6 2-12 4-16 8L8 64l16 6 6-14v54h60V56l6 14 16-6-18-44c-4-4-10-6-16-8-2 10-9 16-18 16s-16-6-18-16z" fill="currentColor"/><path d="M48 14c2 8 7 12 12 12s10-4 12-12" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3"/></symbol>
+    <symbol id="g-parka" viewBox="0 0 120 120"><path d="M38 10l-24 14-6 52 14 4 2-24 6 54h60l6-54 2 24 14-4-6-52-24-14c-3 6-10 10-22 10s-19-4-22-10z" fill="currentColor"/><path d="M60 20v94" stroke="rgba(255,255,255,.5)" stroke-width="3"/></symbol>
+    <symbol id="g-jeans" viewBox="0 0 120 120"><path d="M30 8h60l6 104H66L60 44l-6 68H24z" fill="currentColor"/><path d="M30 20h60" stroke="rgba(255,255,255,.5)" stroke-width="3"/></symbol>
+    <symbol id="g-scarf" viewBox="0 0 120 120"><path d="M14 28q46-18 92 0v22q-46-18-92 0z" fill="currentColor"/><path d="M68 44h26v62l-13-9-13 9z" fill="currentColor"/><path d="M68 74h26" stroke="rgba(255,255,255,.5)" stroke-width="3"/><path d="M68 84h26" stroke="rgba(255,255,255,.5)" stroke-width="3"/></symbol>
+    <symbol id="g-cap" viewBox="0 0 120 120"><path d="M20 74c0-26 18-42 40-42s40 16 40 42z" fill="currentColor"/><path d="M62 74h50c0 8-14 14-50 14z" fill="currentColor" opacity=".82"/></symbol>
+</svg>
+
+<!-- ===================== PUBLIC SITE ===================== -->
+<div id="site">
+    <div class="s-promo">Free delivery in Kazakhstan on orders over 30 000 ₸</div>
+
+    <header class="s-head">
+        <div class="s-head-in">
+            <a class="s-logo" href="#top" aria-label="GUW Shop, home">GUW<span>Shop</span></a>
+            <nav class="s-nav" aria-label="Main">
+                <a href="#new">New in</a>
+                <a href="#collections">Collections</a>
+                <a href="#stores">Stores</a>
+                <a href="#delivery">Delivery</a>
+                <a href="#about">About</a>
+                <a href="#contact">Contact</a>
+            </nav>
+            <button type="button" id="open-portal" class="s-portal-btn">Staff portal</button>
+        </div>
+    </header>
+
+    <main id="top">
+        <section class="s-hero">
+            <div class="s-hero-copy">
+                <p class="s-kicker">Winter 2026/27</p>
+                <h1>Clothes for a long winter, cut to be worn all year.</h1>
+                <p class="s-lead">Heavy cotton, warm linings, plain colours. Designed in Almaty and sold in our own stores, so a parka costs what a parka should.</p>
+                <div class="s-actions">
+                    <a class="s-btn dark" href="#new">Shop new arrivals</a>
+                    <a class="s-btn line" href="#stores">Find a store</a>
+                </div>
+            </div>
+            <div class="s-hero-art" aria-hidden="true">
+                <div class="s-hero-tile t1"><svg><use href="#g-parka"/></svg></div>
+                <div class="s-hero-tile t2"><svg><use href="#g-hoodie"/></svg></div>
+                <div class="s-hero-tile t3"><svg><use href="#g-scarf"/></svg></div>
+            </div>
+        </section>
+
+        <section id="collections" class="s-sec">
+            <div class="s-sec-head">
+                <h2>Collections</h2>
+                <p>Six ways to get dressed. Pick one and we show what is in stock.</p>
+            </div>
+            <ul class="s-cats">
+                <li><a href="#new"><span class="s-cat-art c1"><svg><use href="#g-parka"/></svg></span><b>Outerwear</b><small>Parkas, puffers, coats</small></a></li>
+                <li><a href="#new"><span class="s-cat-art c2"><svg><use href="#g-hoodie"/></svg></span><b>Knit and fleece</b><small>Hoodies, sweatshirts</small></a></li>
+                <li><a href="#new"><span class="s-cat-art c3"><svg><use href="#g-tee"/></svg></span><b>Basics</b><small>Tees, longsleeves</small></a></li>
+                <li><a href="#new"><span class="s-cat-art c4"><svg><use href="#g-jeans"/></svg></span><b>Denim</b><small>Straight, wide, lined</small></a></li>
+                <li><a href="#new"><span class="s-cat-art c5"><svg><use href="#g-scarf"/></svg></span><b>Accessories</b><small>Scarves, gloves</small></a></li>
+                <li><a href="#new"><span class="s-cat-art c6"><svg><use href="#g-cap"/></svg></span><b>Caps</b><small>Wool and cotton</small></a></li>
+            </ul>
+        </section>
+
+        <section id="new" class="s-sec s-sec-tint">
+            <div class="s-sec-head">
+                <h2>New in</h2>
+                <p>Eight pieces that landed this month.</p>
+            </div>
+            <ul class="s-grid">
+                <li class="s-card"><div class="s-card-art a1"><svg><use href="#g-parka"/></svg><span class="s-tag">New</span></div><h3>Steppe parka</h3><p class="s-meta">Down-fill, taped seams</p><p class="s-price">64 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a2"><svg><use href="#g-hoodie"/></svg></div><h3>Heavy hoodie</h3><p class="s-meta">480 g cotton fleece</p><p class="s-price">22 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a3"><svg><use href="#g-tee"/></svg></div><h3>Everyday tee</h3><p class="s-meta">Combed cotton, boxy cut</p><p class="s-price">7 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a4"><svg><use href="#g-jeans"/></svg><span class="s-tag">Lined</span></div><h3>Winter straight jeans</h3><p class="s-meta">Fleece-lined denim</p><p class="s-price">27 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a5"><svg><use href="#g-scarf"/></svg></div><h3>Wool scarf</h3><p class="s-meta">Merino blend, 190 cm</p><p class="s-price">11 500 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a6"><svg><use href="#g-cap"/></svg></div><h3>Wool cap</h3><p class="s-meta">One size, adjustable</p><p class="s-price">6 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a7"><svg><use href="#g-hoodie"/></svg><span class="s-tag">Sale</span></div><h3>Zip hoodie</h3><p class="s-meta">Last season, final sizes</p><p class="s-price">16 900 ₸</p></li>
+                <li class="s-card"><div class="s-card-art a8"><svg><use href="#g-tee"/></svg></div><h3>Longsleeve tee</h3><p class="s-meta">Ribbed cuffs</p><p class="s-price">9 900 ₸</p></li>
+            </ul>
+        </section>
+
+        <section id="stores" class="s-sec">
+            <div class="s-sec-head">
+                <h2>Stores</h2>
+                <p>Try things on, return in store, collect online orders.</p>
+            </div>
+            <ul class="s-stores">
+                <li><h3>Almaty</h3><p>Dostyk Avenue 120</p><p class="s-meta">Every day, 10:00 to 22:00</p></li>
+                <li><h3>Astana</h3><p>Turan Avenue 45</p><p class="s-meta">Every day, 10:00 to 22:00</p></li>
+                <li><h3>Shymkent</h3><p>Tauke Khan Avenue 30</p><p class="s-meta">Every day, 10:00 to 21:00</p></li>
+            </ul>
+        </section>
+
+        <section id="delivery" class="s-sec s-sec-tint">
+            <div class="s-sec-head">
+                <h2>Delivery and returns</h2>
+                <p>The short version.</p>
+            </div>
+            <ol class="s-steps">
+                <li><b>Order online</b><span>Pick a size, pay on delivery or by card.</span></li>
+                <li><b>We pack it</b><span>Orders placed before 15:00 leave the same day.</span></li>
+                <li><b>It arrives</b><span>1 to 2 days in Almaty and Astana, 3 to 5 days elsewhere.</span></li>
+                <li><b>Return if it does not fit</b><span>14 days, in any store, with the tag on.</span></li>
+            </ol>
+        </section>
+
+        <section id="about" class="s-sec s-about">
+            <div>
+                <h2>About GUW Shop</h2>
+                <p>We started with one idea: a winter coat should not be a luxury. We design a small range each season, make it in runs we can sell, and sell it only through our own stores and this site.</p>
+                <p>Behind the counter, a small team keeps the shelves full. Store managers order stock through our internal purchase request portal, so every order has an owner and an approval.</p>
+            </div>
+            <dl class="s-facts">
+                <div><dt>Stores</dt><dd>3 cities</dd></div>
+                <div><dt>Range</dt><dd>40 pieces per season</dd></div>
+                <div><dt>Returns</dt><dd>14 days</dd></div>
+            </dl>
+        </section>
+
+        <section id="contact" class="s-sec s-contact">
+            <h2>Contact</h2>
+            <p>Questions about an order or a size? Write or call and we answer within one working day.</p>
+            <ul class="s-contact-list">
+                <li><b>Email</b><span>hello@guw-shop.example</span></li>
+                <li><b>Phone</b><span>+7 700 000 00 00</span></li>
+                <li><b>Hours</b><span>Every day, 09:00 to 21:00</span></li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="s-foot">
+        <div class="s-foot-in">
+            <span class="s-logo small">GUW<span>Shop</span></span>
+            <span>GUW Shop is a fictional store made for the CSS-3008 course project.</span>
+            <button type="button" id="open-portal-foot" class="link">Staff portal</button>
+        </div>
+    </footer>
+</div>
+
+<!-- ===================== STAFF PORTAL: SIGNED OUT ===================== -->
+<div id="auth" class="auth" hidden>
     <aside class="auth-side">
         <div class="brand brand-light">
-            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#ffc72c"/><path d="M7 22l6-10 4 6 3-4 5 8z" fill="#0f2a43"/></svg>
-            <span class="brand-name">Saryarka Freight</span>
+            <span class="mark mark-guw" aria-hidden="true">GUW</span>
+            <span class="brand-name">GUW Shop</span>
         </div>
 
         <div class="auth-copy">
             <h1>Purchase Request System</h1>
-            <p class="lead">Order what the warehouses and the fleet need without email chains. File a request, get it approved, follow it to the order.</p>
+            <p class="lead">Order stock for the stores without email chains. File a request, get it approved, follow it to the order.</p>
 
             <ol class="route" aria-label="Life of a request">
                 <li><span class="stop"></span><b>Draft</b><small>You file it</small></li>
                 <li><span class="stop"></span><b>Approved</b><small>A manager signs off</small></li>
-                <li><span class="stop"></span><b>Ordered</b><small>Procurement orders it</small></li>
+                <li><span class="stop"></span><b>Ordered</b><small>Purchasing orders it</small></li>
             </ol>
 
             <div class="roles">
                 <div class="role">
                     <span class="chip requester">REQUESTER</span>
-                    <p>Warehouse and fleet staff. Create requests and read their status. Every new account is a requester.</p>
+                    <p>Store staff. Create requests and read their status. Every new account is a requester.</p>
                 </div>
                 <div class="role">
                     <span class="chip approver">APPROVER</span>
-                    <p>Department managers. Everything a requester does, plus approving a draft.</p>
+                    <p>Store and regional managers. Everything a requester does, plus approving a draft.</p>
                 </div>
             </div>
         </div>
 
-        <p class="auth-foot">Saryarka Freight internal portal · CSS-3008 course project</p>
+        <p class="auth-foot"><button type="button" id="back-to-shop" class="link light">Back to the shop</button> · GUW Shop staff portal · CSS-3008 course project</p>
     </aside>
 
     <main class="auth-main">
@@ -99,13 +236,13 @@
     </main>
 </div>
 
-<!-- ===================== SIGNED IN ===================== -->
+<!-- ===================== STAFF PORTAL: SIGNED IN ===================== -->
 <div id="app" hidden>
     <header class="bar">
         <div class="bar-in">
             <div class="brand">
-                <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f2a43"/><path d="M7 22l6-10 4 6 3-4 5 8z" fill="#ffc72c"/></svg>
-                <span class="brand-name">Saryarka Freight</span>
+                <span class="mark mark-guw dark" aria-hidden="true">GUW</span>
+                <span class="brand-name">GUW Shop</span>
                 <span class="brand-sep"></span>
                 <span class="brand-product">Purchase Request System</span>
             </div>
@@ -135,7 +272,7 @@
                     <h3>New request</h3>
                     <label for="business-key">Request number</label>
                     <input id="business-key" required>
-                    <label for="title">What do you need?</label>
+                    <label for="title">What does the store need?</label>
                     <input id="title" maxlength="120" required>
                     <button type="submit" class="btn primary block">Create request</button>
                 </form>
@@ -150,7 +287,7 @@
 
             <section class="col-main">
                 <div id="detail-empty" class="panel empty">
-                    <svg viewBox="0 0 64 48" aria-hidden="true"><rect x="4" y="14" width="40" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M44 22h10l6 7v11H44z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="42" r="5" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="52" cy="42" r="5" fill="#fff" stroke="currentColor" stroke-width="2"/></svg>
+                    <svg viewBox="0 0 64 48" aria-hidden="true"><path d="M20 6l-14 8 5 11 7-3v22h24V22l7 3 5-11-14-8c-2 4-5 6-10 6s-8-2-10-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
                     <h3>No request open</h3>
                     <p class="muted">Create a request on the left, or open one by its id.</p>
                 </div>
@@ -205,8 +342,8 @@
     </main>
 </div>
 
-<footer class="foot">
-    <span>Purchase Request System · Saryarka Freight</span>
+<footer class="foot" id="portal-foot" hidden>
+    <span>Purchase Request System · GUW Shop</span>
     <a href="/swagger-ui.html">API documentation</a>
 </footer>
 
