@@ -1,4 +1,4 @@
-// Saryarka Freight · Purchase Request System (the page that talks to the same Spring Boot process).
+// GUW Shop staff portal · Purchase Request System (the page that talks to the same Spring Boot process).
 // The token lives ONLY in the variable below: not in localStorage, not in the URL, not on the page.
 // Signing out drops the variable. All data from the server is written with textContent.
 let accessToken = null;
@@ -183,7 +183,7 @@ function signedIn(me) {
         ? "Moves the request from Draft to Approved after the budget check."
         : "Only approvers can approve. You can try it: the server answers 403 and the request stays as it is.";
     $("business-key").value = "PR-" + Math.floor(100 + Math.random() * 900);
-    $("title").value = "Pallet jacks for the Almaty warehouse";
+    $("title").value = "Winter parkas, 120 pcs, Almaty store";
     clearFlash();
     clearNotice();
     tickExpiry();
@@ -355,3 +355,22 @@ $("approve").addEventListener("click", async () => {
 });
 
 renderLog();
+
+// ---------------------------------------------------------------- public site <-> staff portal
+
+function showSite() {
+    $("site").hidden = false;
+    $("auth").hidden = true;
+    $("app").hidden = true;
+    $("portal-foot").hidden = true;
+    window.scrollTo(0, 0);
+}
+function showPortal() {
+    $("site").hidden = true;
+    $("portal-foot").hidden = false;
+    if (!accessToken) $("auth").hidden = false;
+    window.scrollTo(0, 0);
+}
+$("open-portal").addEventListener("click", showPortal);
+$("open-portal-foot").addEventListener("click", showPortal);
+$("back-to-shop").addEventListener("click", showSite);
